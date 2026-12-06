@@ -20,7 +20,7 @@
   <circle cx="44" cy="20" r="6" fill="#FFBD2E"/>
   <circle cx="64" cy="20" r="6" fill="#27C93F"/>
   <text x="92" y="24" font-family="ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', Menlo, monospace" font-size="13" fill="#59636E">mop4r@bench — neofetch --github</text>
-  <text x="1176" y="24" text-anchor="end" font-family="ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', Menlo, monospace" font-size="11.5" fill="#6E7781">updated 2026-12-05</text>
+  <text x="1176" y="24" text-anchor="end" font-family="ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', Menlo, monospace" font-size="11.5" fill="#6E7781">updated 2026-12-06</text>
 
   <!-- Vertical split -->
   <line x1="620" y1="58" x2="620" y2="368" stroke="#D0D7DE" stroke-width="1"/>
@@ -51,7 +51,7 @@
     <!-- Metric tiles -->
     <g transform="translate(32, 278)">
       <rect x="0" y="0" width="132" height="78" rx="10" fill="#EEF2F7" stroke="#D0D7DE"/>
-      <text x="16" y="34" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="24" font-weight="800" fill="#6652E5">3,386</text>
+      <text x="16" y="34" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="24" font-weight="800" fill="#6652E5">3,387</text>
       <text x="16" y="58" font-size="11.5" fill="#59636E">contribs (1y)</text>
 
       <rect x="144" y="0" width="132" height="78" rx="10" fill="#EEF2F7" stroke="#D0D7DE"/>
