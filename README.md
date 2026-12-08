@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="assets/hero-light.svg">
-    <img alt="mop4r: embedded Linux ports, hardware reverse engineering and local AI tooling" src="assets/hero-dark.svg" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg?v=20261208">
+    <source media="(prefers-color-scheme: light)" srcset="assets/hero-light.svg?v=20261208">
+    <img alt="mop4r: embedded Linux ports, hardware reverse engineering and local AI tooling" src="assets/hero-dark.svg?v=20261208" width="100%">
   </picture>
 </p>
 
@@ -15,18 +15,18 @@ conversation shared across Claude Code, Gemini, Grok and Codex, and the same Cla
     <td width="50%">
       <a href="https://github.com/mop4r/tagteam">
         <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="assets/card-tagteam-dark.svg">
-          <source media="(prefers-color-scheme: light)" srcset="assets/card-tagteam-light.svg">
-          <img alt="tagteam: one conversation across Claude Code, Gemini, Grok, Codex and Grok Build" src="assets/card-tagteam-dark.svg" width="100%">
+          <source media="(prefers-color-scheme: dark)" srcset="assets/card-tagteam-dark.svg?v=20261208">
+          <source media="(prefers-color-scheme: light)" srcset="assets/card-tagteam-light.svg?v=20261208">
+          <img alt="tagteam: one conversation across Claude Code, Gemini, Grok, Codex and Grok Build" src="assets/card-tagteam-dark.svg?v=20261208" width="100%">
         </picture>
       </a>
     </td>
     <td width="50%">
       <a href="https://github.com/mop4r/claude-hivemind">
         <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="assets/card-claude-hivemind-dark.svg">
-          <source media="(prefers-color-scheme: light)" srcset="assets/card-claude-hivemind-light.svg">
-          <img alt="claude-hivemind: the same Claude Code on every PC through a private Git repository" src="assets/card-claude-hivemind-dark.svg" width="100%">
+          <source media="(prefers-color-scheme: dark)" srcset="assets/card-claude-hivemind-dark.svg?v=20261208">
+          <source media="(prefers-color-scheme: light)" srcset="assets/card-claude-hivemind-light.svg?v=20261208">
+          <img alt="claude-hivemind: the same Claude Code on every PC through a private Git repository" src="assets/card-claude-hivemind-dark.svg?v=20261208" width="100%">
         </picture>
       </a>
     </td>
@@ -35,18 +35,18 @@ conversation shared across Claude Code, Gemini, Grok and Codex, and the same Cla
     <td width="50%">
       <a href="https://github.com/mop4r/tvbox-rk3228a-armbian">
         <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="assets/card-tvbox-rk3228a-armbian-dark.svg">
-          <source media="(prefers-color-scheme: light)" srcset="assets/card-tvbox-rk3228a-armbian-light.svg">
-          <img alt="tvbox-rk3228a-armbian: Armbian on an RK3228A TV box with Pi-hole and Unbound DoT" src="assets/card-tvbox-rk3228a-armbian-dark.svg" width="100%">
+          <source media="(prefers-color-scheme: dark)" srcset="assets/card-tvbox-rk3228a-armbian-dark.svg?v=20261208">
+          <source media="(prefers-color-scheme: light)" srcset="assets/card-tvbox-rk3228a-armbian-light.svg?v=20261208">
+          <img alt="tvbox-rk3228a-armbian: Armbian on an RK3228A TV box with Pi-hole and Unbound DoT" src="assets/card-tvbox-rk3228a-armbian-dark.svg?v=20261208" width="100%">
         </picture>
       </a>
     </td>
     <td width="50%">
       <a href="https://github.com/mop4r/aquarius-gps-connect-linux">
         <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="assets/card-aquarius-gps-connect-linux-dark.svg">
-          <source media="(prefers-color-scheme: light)" srcset="assets/card-aquarius-gps-connect-linux-light.svg">
-          <img alt="aquarius-gps-connect-linux: Debian 13 on an Allwinner A10 car GPS" src="assets/card-aquarius-gps-connect-linux-dark.svg" width="100%">
+          <source media="(prefers-color-scheme: dark)" srcset="assets/card-aquarius-gps-connect-linux-dark.svg?v=20261208">
+          <source media="(prefers-color-scheme: light)" srcset="assets/card-aquarius-gps-connect-linux-light.svg?v=20261208">
+          <img alt="aquarius-gps-connect-linux: Debian 13 on an Allwinner A10 car GPS" src="assets/card-aquarius-gps-connect-linux-dark.svg?v=20261208" width="100%">
         </picture>
       </a>
     </td>
@@ -55,9 +55,9 @@ conversation shared across Claude Code, Gemini, Grok and Codex, and the same Cla
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/status-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="assets/status-light.svg">
-    <img alt="GitHub status for mop4r: contributions in the last 12 months, public repositories, top languages and a daily activity map" src="assets/status-dark.svg" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/status-dark.svg?v=20261208">
+    <source media="(prefers-color-scheme: light)" srcset="assets/status-light.svg?v=20261208">
+    <img alt="GitHub status for mop4r: contributions in the last 12 months, public repositories, top languages and a daily activity map" src="assets/status-dark.svg?v=20261208" width="100%">
   </picture>
 </p>
 
