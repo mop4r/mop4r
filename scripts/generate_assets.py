@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
-"""Gera SVGs autorais (dark + light) para o GitHub Profile README do mop4r.
+"""Gera os SVGs (tema escuro e claro) do README do perfil mop4r.
 
-Usa apenas a biblioteca padrão do Python. Consulta a API GraphQL do GitHub quando
-GITHUB_TOKEN está disponível no ambiente (com timeout e validação) para atualizar
-as estatísticas reais, a distribuição de linguagens e o gráfico mensal de atividade.
+Linguagem visual de terminal, como a abertura do Claude Code e do Codex no CLI: monoespaçada, caixa de cantos
+arredondados, letreiro em blocos com sombra, barras e mapa de atividade feitos de células de caractere. Uma cor de
+destaque só (âmbar de terminal) sobre o fundo do próprio GitHub.
+
+Só biblioteca padrão. Com GITHUB_TOKEN no ambiente, consulta a API GraphQL do GitHub (HTTPS fixo, TLS verificado,
+prazo e limite de tamanho) para os números reais; sem ele, usa valores padrão.
 """
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
-from datetime import datetime, timezone
+from dataclasses import dataclass, field
+from datetime import date, datetime, timezone
 import html
 import http.client
 import json
 import os
 from pathlib import Path
 import ssl
+import textwrap
 
 GITHUB_USER = "mop4r"
 GITHUB_API_HOST = "api.github.com"
@@ -23,45 +27,29 @@ GRAPHQL_PATH = "/graphql"
 HTTP_TIMEOUT_S = 20
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 
-FONT_SANS = "ui-sans-serif, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
-FONT_MONO = "ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', Menlo, monospace"
+MONO = "ui-monospace, 'SF Mono', 'Cascadia Code', 'JetBrains Mono', Consolas, 'DejaVu Sans Mono', Menlo, monospace"
+LARGURA_CARACTERE = 0.6   # largura de um caractere monoespaçado, em fração do tamanho da fonte
 
-THEMES: dict[str, dict[str, str]] = {
+THEMES: dict[str, dict] = {
     "dark": {
         "bg": "#0D1117",
-        "panel": "#131924",
-        "panel2": "#192231",
-        "border": "#263042",
+        "border": "#30363D",
         "text": "#E6EDF3",
         "muted": "#8B949E",
-        "dim": "#6E7681",
-        "claude": "#E88B68",
-        "violet": "#9B8CFF",
-        "green": "#3FB950",
-        "cyan": "#58A6FF",
-        "amber": "#D29922",
-        "grid": "#212A3A",
-        "pill_bg": "#1B2434",
-        "dot": "#FFFFFF",
-        "dot_op": "0.06",
+        "faint": "#30363D",
+        "accent": "#E3B341",
+        "shadow": "#3D2F0F",
+        "cells": ("#161B22", "#3B2F12", "#6E5418", "#A77F1F", "#E3B341"),
     },
     "light": {
         "bg": "#FFFFFF",
-        "panel": "#F6F8FA",
-        "panel2": "#EEF2F7",
         "border": "#D0D7DE",
         "text": "#1F2328",
         "muted": "#59636E",
-        "dim": "#6E7781",
-        "claude": "#C25934",
-        "violet": "#6652E5",
-        "green": "#1A7F37",
-        "cyan": "#0969DA",
-        "amber": "#9A6700",
-        "grid": "#DCE3EC",
-        "pill_bg": "#EAEFF5",
-        "dot": "#1F2328",
-        "dot_op": "0.07",
+        "faint": "#D8DEE4",
+        "accent": "#9A6700",
+        "shadow": "#F1E2BC",
+        "cells": ("#EFF2F5", "#F3E2B5", "#E2BC5C", "#BE8A1C", "#8A5C00"),
     },
 }
 
@@ -80,8 +68,6 @@ query($login: String!) {
           }
         }
       }
-      totalCommitContributions
-      restrictedContributionsCount
     }
     repositories(first: 100, privacy: PUBLIC, isFork: false) {
       totalCount
@@ -100,6 +86,8 @@ query($login: String!) {
 }
 """
 
+MESES = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
 
 @dataclass(frozen=True)
 class ProfileStats:
@@ -111,14 +99,54 @@ class ProfileStats:
     total_contributions: int
     languages: tuple[tuple[str, float, str], ...]
     monthly_counts: tuple[tuple[str, int], ...]
+    # ((data ISO, contagem), ...) de cada semana do calendário, domingo primeiro: o mapa de atividade
+    weeks: tuple[tuple[tuple[str, int], ...], ...] = field(default=())
+
+
+@dataclass(frozen=True)
+class Projeto:
+    nome: str
+    linguagem: str
+    descricao: str
+    fatos: str
+
+
+PROJETOS = (
+    Projeto("tagteam", "python",
+            "One conversation across five AIs. Hit a usage limit, tag out, and the next AI continues the same chat "
+            "with a handoff note.",
+            "claude code  gemini  grok  codex  grok build"),
+    Projeto("claude-hivemind", "python",
+            "The same Claude Code on every PC: conversations, memories and skills synced through a private Git "
+            "repository.",
+            "windows  macos  linux  three-way sync"),
+    Projeto("tvbox-rk3228a-armbian", "shell",
+            "Armbian on an RK3228A TV box: eMMC install from SD, HDMI black-screen fix, DDR at 660 MHz, Pi-hole with "
+            "Unbound DoT.",
+            "rockchip rk3228a  r29_5g_lp3  debian trixie"),
+    Projeto("aquarius-gps-connect-linux", "c",
+            "Debian 13 on an Allwinner A10 car GPS: a RetroArch handheld and an XFCE tablet, booted from microSD.",
+            "allwinner a10  sun4i  u-boot  retroarch"),
+)
+
+# Letreiro em blocos: cada glifo tem 5 colunas e 8 linhas ("#" = bloco). Minúsculo, como o login.
+GLIFOS = {
+    "m": ("     ", "     ", "#### ", "# # #", "# # #", "# # #", "# # #", "     "),
+    "o": ("     ", "     ", " ### ", "#   #", "#   #", "#   #", " ### ", "     "),
+    "p": ("     ", "     ", "#### ", "#   #", "#   #", "#### ", "#    ", "#    "),
+    "4": ("   # ", "  ## ", " # # ", "#  # ", "#####", "   # ", "   # ", "     "),
+    "r": ("     ", "     ", "# ## ", "##  #", "#    ", "#    ", "#    ", "     "),
+}
 
 
 def esc(value: object) -> str:
     return html.escape(str(value), quote=True)
 
 
+# ---- dados ---------------------------------------------------------------------------------------------
+
 def aggregate_monthly(weeks: list[dict]) -> tuple[tuple[str, int], ...]:
-    """Agrupa dias de contribuição por mês (YYYY-MM) e devolve os últimos 12 meses."""
+    """Contribuições por mês (YYYY-MM), os últimos 12 meses, com o nome curto do mês."""
     by_month: dict[str, int] = {}
     for week in weeks:
         for day in week.get("contributionDays", []):
@@ -127,23 +155,36 @@ def aggregate_monthly(weeks: list[dict]) -> tuple[tuple[str, int], ...]:
                 ym = date_str[:7]
                 count = max(0, int(day.get("contributionCount", 0) or 0))
                 by_month[ym] = by_month.get(ym, 0) + count
-    if not by_month:
-        return ()
-    ordered = sorted(by_month.items())[-12:]
-    months_short = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
     out: list[tuple[str, int]] = []
-    for ym, total in ordered:
+    for ym, total in sorted(by_month.items())[-12:]:
         try:
             m_idx = int(ym.split("-")[1]) - 1
-            label = months_short[m_idx] if 0 <= m_idx < 12 else ym[5:7]
+            label = MESES[m_idx] if 0 <= m_idx < 12 else ym[5:7]
         except (ValueError, IndexError):
             label = ym[5:7]
         out.append((label, total))
     return tuple(out)
 
 
+def aggregate_weeks(weeks: list[dict]) -> tuple[tuple[tuple[str, int], ...], ...]:
+    """As semanas do calendário como ((data, contagem), ...), só com datas no formato ISO; no máximo 53."""
+    out = []
+    for week in weeks[-53:]:
+        dias = []
+        for day in week.get("contributionDays", [])[:7]:
+            d = str(day.get("date", ""))[:10]
+            try:
+                date.fromisoformat(d)
+            except ValueError:
+                continue
+            dias.append((d, max(0, int(day.get("contributionCount", 0) or 0))))
+        if dias:
+            out.append(tuple(dias))
+    return tuple(out)
+
+
 def aggregate_languages(repo_nodes: list[dict]) -> tuple[tuple[str, float, str], ...]:
-    """Calcula distribuição percentual das top 5 linguagens nos repositórios públicos."""
+    """Distribuição percentual das 5 linguagens com mais bytes nos repositórios públicos."""
     totals: dict[str, int] = {}
     colors: dict[str, str] = {}
     for repo in repo_nodes:
@@ -173,48 +214,39 @@ def parse_graphql_stats(payload: dict, login: str = GITHUB_USER) -> ProfileStats
     since_year = int(created[:4]) if len(created) >= 4 and created[:4].isdigit() else 2018
     followers = max(0, int(((user.get("followers") or {}).get("totalCount")) or 0))
 
-    contrib = user.get("contributionsCollection") or {}
-    cal = contrib.get("contributionCalendar") or {}
+    cal = (user.get("contributionsCollection") or {}).get("contributionCalendar") or {}
     total_contrib = max(0, int(cal.get("totalContributions") or 0))
-    monthly = aggregate_monthly(cal.get("weeks") or [])
+    weeks_raw = cal.get("weeks") or []
 
     repos = user.get("repositories") or {}
     nodes = repos.get("nodes") or []
-    public_repos = max(0, int(repos.get("totalCount") or len(nodes)))
-    total_stars = sum(max(0, int(n.get("stargazerCount") or 0)) for n in nodes)
-    languages = aggregate_languages(nodes)
-
     return ProfileStats(
         login=login,
         since_year=since_year,
-        public_repos=public_repos,
-        total_stars=total_stars,
+        public_repos=max(0, int(repos.get("totalCount") or len(nodes))),
+        total_stars=sum(max(0, int(n.get("stargazerCount") or 0)) for n in nodes),
         followers=followers,
         total_contributions=total_contrib,
-        languages=languages,
-        monthly_counts=monthly,
+        languages=aggregate_languages(nodes),
+        monthly_counts=aggregate_monthly(weeks_raw),
+        weeks=aggregate_weeks(weeks_raw),
     )
 
 
 def fetch_github_stats(login: str, token: str) -> ProfileStats:
-    """Consulta estatísticas reais via GitHub GraphQL API (HTTPS fixo, TLS verificado, timeout)."""
+    """Consulta estatísticas reais via GitHub GraphQL API (HTTPS fixo, TLS verificado, prazo)."""
     body = json.dumps({"query": GRAPHQL_QUERY, "variables": {"login": login}}).encode("utf-8")
-    conn = http.client.HTTPSConnection(  # nosemgrep: python.lang.security.audit.httpsconnection-detected.httpsconnection-detected (Python 3.11+ with ssl.create_default_context() verifying TLS and hostname)
+    conn = http.client.HTTPSConnection(  # nosemgrep: python.lang.security.audit.httpsconnection-detected.httpsconnection-detected (ssl.create_default_context() verifica TLS e o host)
         GITHUB_API_HOST,
         timeout=HTTP_TIMEOUT_S,
         context=ssl.create_default_context(),
     )
     try:
-        conn.request(
-            "POST",
-            GRAPHQL_PATH,
-            body=body,
-            headers={
-                "Authorization": f"Bearer {token}",
-                "Content-Type": "application/json",
-                "User-Agent": "mop4r-profile-generator/1.0",
-            },
-        )
+        conn.request("POST", GRAPHQL_PATH, body=body, headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+            "User-Agent": "mop4r-profile-generator/2.0",
+        })
         resp = conn.getresponse()
         if resp.status != 200:
             raise ValueError(f"GitHub GraphQL retornou HTTP {resp.status}")
@@ -229,383 +261,178 @@ def fetch_github_stats(login: str, token: str) -> ProfileStats:
     return parse_graphql_stats(parsed, login=login)
 
 
+# ---- primitivas ----------------------------------------------------------------------------------------
+
+def texto(x, y, s, t, cor="text", tam=15, peso=400, anchor="start", extra=""):
+    fill = t[cor] if cor in t else cor
+    return (f'<text x="{x:.1f}" y="{y:.1f}" font-family="{MONO}" font-size="{tam}" font-weight="{peso}" '
+            f'fill="{fill}" text-anchor="{anchor}" xml:space="preserve"{extra}>{esc(s)}</text>')
+
+
+def moldura(w, h, t, titulo=None):
+    """Caixa de cantos arredondados; com titulo, ele corta a borda de cima como num painel de terminal."""
+    topo = 10 if titulo else 1   # com titulo, a borda desce para o titulo caber em cima dela
+    out = [f'<rect x="0" y="0" width="{w}" height="{h}" fill="{t["bg"]}"/>',
+           f'<rect x="1" y="{topo}" width="{w - 2}" height="{h - topo - 1}" rx="12" fill="none" stroke="{t["border"]}" stroke-width="1.5"/>']
+    if titulo:
+        largura = len(titulo) * 14 * LARGURA_CARACTERE + 16
+        out.append(f'<rect x="28" y="{topo - 4}" width="{largura:.1f}" height="8" fill="{t["bg"]}"/>')
+        out.append(texto(36, topo + 5, titulo, t, "muted", 14))
+    return "".join(out)
+
+
+def svg(w, h, corpo, titulo, descricao):
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" '
+            f'aria-labelledby="t d"><title id="t">{esc(titulo)}</title><desc id="d">{esc(descricao)}</desc>'
+            f'{corpo}</svg>\n')
+
+
+def letreiro(palavra, x0, y0, t, cel=12, vao=2, sombra=4):
+    """Blocos do letreiro, primeiro a sombra deslocada e depois a face, como a fonte ANSI Shadow do terminal."""
+    passo = cel + vao
+    faces, sombras = [], []
+    x = x0
+    for ch in palavra:
+        glifo = GLIFOS.get(ch)
+        if glifo is None:
+            x += 3 * passo
+            continue
+        for lin, linha in enumerate(glifo):
+            for col, c in enumerate(linha):
+                if c == "#":
+                    px, py = x + col * passo, y0 + lin * passo
+                    sombras.append(f'<rect x="{px + sombra}" y="{py + sombra}" width="{cel}" height="{cel}" fill="{t["shadow"]}"/>')
+                    faces.append(f'<rect x="{px}" y="{py}" width="{cel}" height="{cel}" fill="{t["text"]}"/>')
+        x += 6 * passo
+    return "".join(sombras + faces), x - passo
+
+
+# ---- peças ---------------------------------------------------------------------------------------------
+
 def render_hero_svg(theme_name: str, stats: ProfileStats) -> str:
     t = THEMES[theme_name]
-    g_start = "#0B0F19" if theme_name == "dark" else "#F8FAFD"
-    g_end = "#161B2E" if theme_name == "dark" else "#EDF2FA"
-    word_a = "#F4A481" if theme_name == "dark" else "#C25934"
-    word_b = "#C9B8FF" if theme_name == "dark" else "#5D46E2"
-    word_c = "#7FB2FF" if theme_name == "dark" else "#0969DA"
-    glow_op = "0.24" if theme_name == "dark" else "0.14"
-
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 280" width="1200" height="280" role="img" aria-labelledby="ht hd">
-  <title id="ht">{esc(stats.login)} — Embedded Linux, Hardware &amp; AI Tooling</title>
-  <desc id="hd">Custom profile header for {esc(stats.login)} highlighting embedded Linux ports, hardware hacking and local AI agent tooling.</desc>
-  <defs>
-    <linearGradient id="hbg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="{g_start}"/>
-      <stop offset="100%" stop-color="{g_end}"/>
-    </linearGradient>
-    <radialGradient id="hglow1" cx="16%" cy="50%" r="42%">
-      <stop offset="0%" stop-color="{t['claude']}" stop-opacity="{glow_op}"/>
-      <stop offset="100%" stop-color="{t['claude']}" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="hglow2" cx="85%" cy="22%" r="46%">
-      <stop offset="0%" stop-color="{t['violet']}" stop-opacity="{glow_op}"/>
-      <stop offset="100%" stop-color="{t['violet']}" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="hword" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="{word_a}"/>
-      <stop offset="52%" stop-color="{word_b}"/>
-      <stop offset="100%" stop-color="{word_c}"/>
-    </linearGradient>
-    <pattern id="hdots" width="24" height="24" patternUnits="userSpaceOnUse">
-      <circle cx="2" cy="2" r="1.1" fill="{t['dot']}" opacity="{t['dot_op']}"/>
-    </pattern>
-  </defs>
-
-  <rect width="1200" height="280" rx="20" fill="url(#hbg)" stroke="{t['border']}" stroke-width="1.5"/>
-  <rect width="1200" height="280" rx="20" fill="url(#hdots)"/>
-  <rect width="1200" height="280" rx="20" fill="url(#hglow1)"/>
-  <rect width="1200" height="280" rx="20" fill="url(#hglow2)"/>
-
-  <!-- Custom PCB / SoC + AI Relay artwork (visible at t=0) -->
-  <g transform="translate(56, 36)">
-    <!-- Circuit traces -->
-    <g fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M22 44 H62 L76 58" stroke="{t['claude']}" opacity="0.85"/>
-      <path d="M12 104 H58" stroke="{t['violet']}" opacity="0.85"/>
-      <path d="M22 164 H62 L76 150" stroke="{t['green']}" opacity="0.85"/>
-      <path d="M196 58 L210 44 H250" stroke="{t['cyan']}" opacity="0.85"/>
-      <path d="M214 104 H260" stroke="{t['violet']}" opacity="0.85"/>
-      <path d="M196 150 L210 164 H250" stroke="{t['claude']}" opacity="0.85"/>
-      <path d="M136 10 V36" stroke="{t['green']}" opacity="0.8"/>
-      <path d="M136 172 V198" stroke="{t['cyan']}" opacity="0.8"/>
-    </g>
-    <!-- Circuit pads -->
-    <g>
-      <circle cx="22" cy="44" r="4.5" fill="{t['claude']}"/>
-      <circle cx="12" cy="104" r="4.5" fill="{t['violet']}"/>
-      <circle cx="22" cy="164" r="4.5" fill="{t['green']}"/>
-      <circle cx="250" cy="44" r="4.5" fill="{t['cyan']}"/>
-      <circle cx="260" cy="104" r="4.5" fill="{t['violet']}"/>
-      <circle cx="250" cy="164" r="4.5" fill="{t['claude']}"/>
-      <circle cx="136" cy="10" r="4" fill="{t['green']}"/>
-      <circle cx="136" cy="198" r="4" fill="{t['cyan']}"/>
-    </g>
-    <!-- SoC Package -->
-    <rect x="58" y="36" width="156" height="136" rx="18" fill="{t['panel']}" stroke="{t['border']}" stroke-width="2"/>
-    <rect x="74" y="52" width="124" height="104" rx="11" fill="{t['panel2']}" stroke="{t['violet']}" stroke-opacity="0.45" stroke-width="1.5"/>
-    <!-- Oscilloscope waveform inside die (always visible, gentle pulse) -->
-    <path d="M88 112 L104 112 L113 84 L126 130 L139 74 L152 122 L162 102 L184 102"
-          fill="none" stroke="{t['green']}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-      <animate attributeName="opacity" values="1;0.65;1" dur="3.6s" repeatCount="indefinite"/>
-    </path>
-    <text x="136" y="144" text-anchor="middle" font-family="{FONT_MONO}" font-size="11" font-weight="700" fill="{t['muted']}">SOC · AI · LINUX</text>
-    <!-- Status LED -->
-    <circle cx="182" cy="68" r="4" fill="{t['green']}">
-      <animate attributeName="opacity" values="1;0.35;1" dur="2.4s" repeatCount="indefinite"/>
-    </circle>
-  </g>
-
-  <!-- Right Typography -->
-  <g font-family="{FONT_SANS}">
-    <text x="364" y="110" font-size="68" font-weight="800" letter-spacing="-2.2" fill="url(#hword)">{esc(stats.login)}</text>
-    <text x="366" y="150" font-size="22" font-weight="600" fill="{t['text']}">Embedded Linux ports, hardware reverse engineering &amp; local AI tooling.</text>
-    <text x="366" y="182" font-size="16" fill="{t['muted']}">Porting Debian/Armbian to overlooked ARM boards and building zero-dependency CLI workflows.</text>
-
-    <!-- Focus pills -->
-    <g font-size="13.5" font-weight="600">
-      <rect x="366" y="206" width="152" height="34" rx="17" fill="{t['pill_bg']}" stroke="{t['green']}" stroke-opacity="0.65"/>
-      <circle cx="386" cy="223" r="4.5" fill="{t['green']}"/>
-      <text x="399" y="228" fill="{t['text']}">Embedded Linux</text>
-
-      <rect x="530" y="206" width="166" height="34" rx="17" fill="{t['pill_bg']}" stroke="{t['violet']}" stroke-opacity="0.65"/>
-      <circle cx="550" cy="223" r="4.5" fill="{t['violet']}"/>
-      <text x="563" y="228" fill="{t['text']}">Multi-AI Tooling</text>
-
-      <rect x="708" y="206" width="174" height="34" rx="17" fill="{t['pill_bg']}" stroke="{t['claude']}" stroke-opacity="0.65"/>
-      <circle cx="728" cy="223" r="4.5" fill="{t['claude']}"/>
-      <text x="741" y="228" fill="{t['text']}">Python · C · Shell</text>
-
-      <rect x="894" y="206" width="156" height="34" rx="17" fill="{t['pill_bg']}" stroke="{t['cyan']}" stroke-opacity="0.65"/>
-      <circle cx="914" cy="223" r="4.5" fill="{t['cyan']}"/>
-      <text x="927" y="228" fill="{t['text']}">GitHub since {stats.since_year}</text>
-    </g>
-  </g>
-</svg>
-"""
+    w, h = 1200, 300
+    c = [moldura(w, h, t)]
+    c.append(texto(36, 47, "✻", t, "accent", 20))
+    c.append(texto(64, 46, stats.login, t, "text", 18, 700))
+    c.append(texto(w - 36, 46, f"github.com/{stats.login}", t, "muted", 16, anchor="end"))
+    blocos, _fim = letreiro(stats.login.lower() if set(stats.login.lower()) <= set(GLIFOS) else "mop4r", 44, 76, t)
+    c.append(blocos)
+    chave_x, valor_x, y = 540, 640, 102
+    for chave, valor in (("model", "human, pair-programming with Claude Code"),
+                         ("focus", "ARM boards, firmware, local AI agents"),
+                         ("os", "Windows 11, WSL2, Debian, Armbian"),
+                         ("since", f"{stats.since_year} on GitHub")):
+        c.append(texto(chave_x, y, chave, t, "muted", 17))
+        c.append(texto(valor_x, y, valor, t, "text", 17))
+        y += 32
+    c.append(f'<line x1="36" y1="226" x2="{w - 36}" y2="226" stroke="{t["faint"]}" stroke-width="1"/>')
+    c.append(texto(36, 264, ">", t, "accent", 18, 700))
+    c.append(texto(62, 264, "porting Linux to hardware that shipped without it, and building tools that let "
+                            "AIs share one memory", t, "text", 17))
+    return svg(w, h, "".join(c), f"{stats.login}: embedded Linux, hardware and AI tooling",
+               "Terminal-style header with the handle in block letters and a short status of what this profile works on.")
 
 
-def build_sparkline_svg(monthly: tuple[tuple[str, int], ...], t: dict[str, str], x0: int, y0: int, w: int, h: int) -> str:
-    """Constrói curva de área + pontos + legendas de mês para atividade real dos últimos 12 meses."""
-    data = list(monthly) if monthly else [("Jan", 0), ("Dec", 0)]
-    if len(data) == 1:
-        data = [data[0], data[0]]
-    max_val = max(1, max(v for _, v in data))
-    step_x = w / max(1, len(data) - 1)
-    pts: list[tuple[float, float, str, int]] = []
-    for idx, (label, val) in enumerate(data):
-        px = x0 + idx * step_x
-        py = y0 + h - ((val / max_val) * (h - 16)) - 6
-        pts.append((px, py, label, val))
-
-    line_d = " ".join(f"{'M' if i == 0 else 'L'}{px:.1f},{py:.1f}" for i, (px, py, _, _) in enumerate(pts))
-    area_d = f"{line_d} L{pts[-1][0]:.1f},{y0 + h:.1f} L{pts[0][0]:.1f},{y0 + h:.1f} Z"
-
-    parts: list[str] = [
-        f'<line x1="{x0}" y1="{y0 + h}" x2="{x0 + w}" y2="{y0 + h}" stroke="{t["grid"]}" stroke-width="1"/>',
-        f'<line x1="{x0}" y1="{y0 + h / 2:.1f}" x2="{x0 + w}" y2="{y0 + h / 2:.1f}" stroke="{t["grid"]}" stroke-dasharray="3 4" stroke-width="1"/>',
-        f'<path d="{area_d}" fill="url(#sparkfill)"/>',
-        f'<path d="{line_d}" fill="none" stroke="{t["violet"]}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>',
-    ]
-    peak_idx = max(range(len(pts)), key=lambda i: pts[i][3])
-    for i, (px, py, label, val) in enumerate(pts):
-        is_peak = i == peak_idx and val > 0
-        r = "4.5" if is_peak else "2.6"
-        fill = t["green"] if is_peak else t["violet"]
-        parts.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="{r}" fill="{fill}"/>')
-        if is_peak:
-            anchor = "end" if i == len(pts) - 1 else ("start" if i == 0 else "middle")
-            tx = px - 2 if i == len(pts) - 1 else (px + 2 if i == 0 else px)
-            parts.append(
-                f'<text x="{tx:.1f}" y="{max(y0 + 11, py - 11):.1f}" text-anchor="{anchor}" '
-                f'font-family="{FONT_MONO}" font-size="11.5" font-weight="700" fill="{t["green"]}">{val:,}</text>'
-            )
-        if i % 2 == 0 or i == len(pts) - 1:
-            parts.append(
-                f'<text x="{px:.1f}" y="{y0 + h + 16}" text-anchor="middle" '
-                f'font-family="{FONT_MONO}" font-size="10.5" fill="{t["dim"]}">{esc(label)}</text>'
-            )
-    return "\n    ".join(parts)
+def nivel(contagem, limites):
+    if contagem <= 0:
+        return 0
+    for i, lim in enumerate(limites, 1):
+        if contagem <= lim:
+            return i
+    return 4
 
 
-def render_terminal_svg(theme_name: str, stats: ProfileStats, now: datetime) -> str:
+def limites_de_nivel(contagens):
+    """Quartis das contagens maiores que zero: quatro tons de atividade, como o gráfico do GitHub."""
+    positivos = sorted(x for x in contagens if x > 0)
+    if not positivos:
+        return (1, 2, 3)
+    q = [positivos[min(len(positivos) - 1, int(len(positivos) * f))] for f in (0.25, 0.5, 0.75)]
+    return tuple(q)
+
+
+def render_status_svg(theme_name: str, stats: ProfileStats, now: datetime) -> str:
     t = THEMES[theme_name]
-    years = max(1, now.year - stats.since_year)
-
-    # Stacked language bar (width = 492)
-    bar_x, bar_y, bar_w, bar_h = 656, 116, 492, 13
-    lang_segs: list[str] = []
-    lang_legend: list[str] = []
-    cur_x = float(bar_x)
-    total_pct = sum(p for _, p, _ in stats.languages) or 100.0
-    for idx, (name, pct, color) in enumerate(stats.languages):
-        seg_w = (pct / total_pct) * bar_w
-        if idx == len(stats.languages) - 1:
-            seg_w = max(0.0, (bar_x + bar_w) - cur_x)
-        if seg_w > 0.5:
-            lang_segs.append(
-                f'<rect x="{cur_x:.1f}" y="{bar_y}" width="{seg_w:.1f}" height="{bar_h}" fill="{esc(color)}"/>'
-            )
-            cur_x += seg_w
-        lx = bar_x + (idx % 3) * 168
-        ly = 152 + (idx // 3) * 21
-        lang_legend.append(
-            f'<circle cx="{lx + 5}" cy="{ly - 4}" r="4.5" fill="{esc(color)}"/>'
-            f'<text x="{lx + 15}" y="{ly}" font-family="{FONT_MONO}" font-size="12" fill="{t["text"]}">'
-            f'{esc(name)} <tspan fill="{t["muted"]}">{pct:.1f}%</tspan></text>'
-        )
-
-    spark = build_sparkline_svg(stats.monthly_counts, t, x0=656, y0=228, w=492, h=114)
-    updated_str = now.strftime("%Y-%m-%d")
-
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 390" width="1200" height="390" role="img" aria-labelledby="tt td">
-  <title id="tt">{esc(stats.login)} — System Specs &amp; Live GitHub Telemetry</title>
-  <desc id="td">Terminal style developer summary and live contribution graphs for {esc(stats.login)}.</desc>
-  <defs>
-    <clipPath id="langclip">
-      <rect x="{bar_x}" y="{bar_y}" width="{bar_w}" height="{bar_h}" rx="6"/>
-    </clipPath>
-    <linearGradient id="sparkfill" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="{t['violet']}" stop-opacity="0.34"/>
-      <stop offset="100%" stop-color="{t['violet']}" stop-opacity="0.02"/>
-    </linearGradient>
-  </defs>
-
-  <!-- Outer window -->
-  <rect width="1200" height="390" rx="16" fill="{t['panel']}" stroke="{t['border']}" stroke-width="1.5"/>
-  <!-- Titlebar -->
-  <path d="M0 16 a16 16 0 0 1 16 -16 h1168 a16 16 0 0 1 16 16 v24 h-1200 z" fill="{t['panel2']}"/>
-  <line x1="0" y1="40" x2="1200" y2="40" stroke="{t['border']}" stroke-width="1"/>
-  <circle cx="24" cy="20" r="6" fill="#FF5F56"/>
-  <circle cx="44" cy="20" r="6" fill="#FFBD2E"/>
-  <circle cx="64" cy="20" r="6" fill="#27C93F"/>
-  <text x="92" y="24" font-family="{FONT_MONO}" font-size="13" fill="{t['muted']}">{esc(stats.login)}@bench — neofetch --github</text>
-  <text x="1176" y="24" text-anchor="end" font-family="{FONT_MONO}" font-size="11.5" fill="{t['dim']}">updated {esc(updated_str)}</text>
-
-  <!-- Vertical split -->
-  <line x1="620" y1="58" x2="620" y2="368" stroke="{t['border']}" stroke-width="1"/>
-
-  <!-- Left panel: Neofetch specs -->
-  <g font-family="{FONT_MONO}" font-size="13.5">
-    <text x="32" y="76" font-weight="700" fill="{t['green']}">{esc(stats.login)}<tspan fill="{t['muted']}">@</tspan><tspan fill="{t['cyan']}">github</tspan></text>
-    <text x="32" y="94" fill="{t['border']}">──────────────────────────────────────────────</text>
-
-    <text x="32" y="122" fill="{t['claude']}" font-weight="700">OS</text>
-    <text x="150" y="122" fill="{t['text']}">Windows 11 · WSL2 · Debian Trixie · Armbian</text>
-
-    <text x="32" y="148" fill="{t['claude']}" font-weight="700">Boards</text>
-    <text x="150" y="148" fill="{t['text']}">Rockchip RK3228A · Allwinner A10 · MIPS</text>
-
-    <text x="32" y="174" fill="{t['claude']}" font-weight="700">Languages</text>
-    <text x="150" y="174" fill="{t['text']}">Python · C · Shell · PowerShell · C# · SQL</text>
-
-    <text x="32" y="200" fill="{t['claude']}" font-weight="700">AI Agents</text>
-    <text x="150" y="200" fill="{t['text']}">Claude Code · Gemini (Antigravity) · Grok CLI</text>
-
-    <text x="32" y="226" fill="{t['claude']}" font-weight="700">Toolbox</text>
-    <text x="150" y="226" fill="{t['text']}">U-Boot · Device Tree · SQLite · Docker · Git</text>
-
-    <text x="32" y="252" fill="{t['claude']}" font-weight="700">Uptime</text>
-    <text x="150" y="252" fill="{t['text']}">{years}+ years building on GitHub (since {stats.since_year})</text>
-
-    <!-- Metric tiles -->
-    <g transform="translate(32, 278)">
-      <rect x="0" y="0" width="132" height="78" rx="10" fill="{t['panel2']}" stroke="{t['border']}"/>
-      <text x="16" y="34" font-family="{FONT_SANS}" font-size="24" font-weight="800" fill="{t['violet']}">{stats.total_contributions:,}</text>
-      <text x="16" y="58" font-size="11.5" fill="{t['muted']}">contribs (1y)</text>
-
-      <rect x="144" y="0" width="132" height="78" rx="10" fill="{t['panel2']}" stroke="{t['border']}"/>
-      <text x="160" y="34" font-family="{FONT_SANS}" font-size="24" font-weight="800" fill="{t['green']}">{stats.public_repos}</text>
-      <text x="160" y="58" font-size="11.5" fill="{t['muted']}">public repos</text>
-
-      <rect x="288" y="0" width="132" height="78" rx="10" fill="{t['panel2']}" stroke="{t['border']}"/>
-      <text x="304" y="34" font-family="{FONT_SANS}" font-size="24" font-weight="800" fill="{t['amber']}">{stats.total_stars}</text>
-      <text x="304" y="58" font-size="11.5" fill="{t['muted']}">stars</text>
-
-      <rect x="432" y="0" width="132" height="78" rx="10" fill="{t['panel2']}" stroke="{t['border']}"/>
-      <text x="448" y="34" font-family="{FONT_SANS}" font-size="24" font-weight="800" fill="{t['cyan']}">{stats.followers}</text>
-      <text x="448" y="58" font-size="11.5" fill="{t['muted']}">followers</text>
-    </g>
-  </g>
-
-  <!-- Right panel: Real Language Bar + 12-Month Contribution Curve -->
-  <g>
-    <text x="656" y="76" font-family="{FONT_SANS}" font-size="15" font-weight="700" fill="{t['text']}">Public Repository Languages</text>
-    <text x="656" y="96" font-family="{FONT_MONO}" font-size="11.5" fill="{t['muted']}">Weighted by bytes across non-fork public repositories</text>
-
-    <rect x="{bar_x}" y="{bar_y}" width="{bar_w}" height="{bar_h}" rx="6" fill="{t['grid']}"/>
-    <g clip-path="url(#langclip)">
-      {''.join(lang_segs)}
-    </g>
-    {''.join(lang_legend)}
-
-    <text x="656" y="214" font-family="{FONT_SANS}" font-size="15" font-weight="700" fill="{t['text']}">12-Month Contribution Activity</text>
-    <text x="1148" y="214" text-anchor="end" font-family="{FONT_MONO}" font-size="11.5" fill="{t['muted']}">monthly commits &amp; activity</text>
-    {spark}
-  </g>
-</svg>
-"""
+    w, h = 1200, 340
+    c = [moldura(w, h, t, "/status")]
+    linhas = (("contributions", f"{stats.total_contributions:,}", "last 12 months"),
+              ("repositories", f"{stats.public_repos}", "public"),
+              ("stars", f"{stats.total_stars}", ""),
+              ("followers", f"{stats.followers}", ""))
+    y = 62
+    for chave, valor, nota in linhas:
+        c.append(texto(40, y, chave, t, "muted", 17))
+        c.append(texto(220, y, valor, t, "text", 17, 700))
+        if nota:
+            c.append(texto(220 + (len(valor) + 2) * 17 * LARGURA_CARACTERE, y, nota, t, "muted", 17))
+        y += 29
+    y += 14
+    celulas = 22
+    for nome, pct, _cor in stats.languages[:4]:
+        cheias = max(1 if pct > 0 else 0, round(pct / 100 * celulas))
+        c.append(texto(40, y, nome.lower(), t, "muted", 17))
+        for i in range(celulas):
+            cor = t["accent"] if i < cheias else t["faint"]
+            c.append(f'<rect x="{220 + i * 11}" y="{y - 13}" width="8" height="14" rx="1" fill="{cor}"/>')
+        c.append(texto(220 + celulas * 11 + 12, y, f"{pct:4.1f}%", t, "text", 17))
+        y += 28
+    # mapa de atividade: uma coluna por semana, um quadrado por dia
+    x0, y0, passo, lado = 612, 76, 10.4, 8
+    c.append(texto(x0, 62, "activity, last 12 months", t, "muted", 16))
+    semanas = stats.weeks[-53:]
+    limites = limites_de_nivel([n for s in semanas for _d, n in s])
+    mes_anterior = None
+    for col, semana in enumerate(semanas):
+        for d_iso, n in semana:
+            dia = date.fromisoformat(d_iso)
+            linha = (dia.weekday() + 1) % 7   # domingo no topo, como no GitHub
+            cor = t["cells"][nivel(n, limites)]
+            c.append(f'<rect x="{x0 + col * passo:.1f}" y="{y0 + 8 + linha * passo:.1f}" width="{lado}" height="{lado}" '
+                     f'rx="1.5" fill="{cor}"><title>{esc(d_iso)}: {n}</title></rect>')
+        primeiro = date.fromisoformat(semana[0][0])
+        if primeiro.month != mes_anterior and col < len(semanas) - 2:
+            if mes_anterior is not None or primeiro.day <= 7:
+                c.append(texto(x0 + col * passo, y0 + 8 + 7 * passo + 20, MESES[primeiro.month - 1], t, "muted", 14))
+            mes_anterior = primeiro.month
+    lx = x0 + 53 * passo - 5 * 12 - 44
+    ly = h - 32
+    c.append(texto(lx - 8, ly + 9, "less", t, "muted", 14, anchor="end"))
+    for i, cor in enumerate(t["cells"]):
+        c.append(f'<rect x="{lx + i * 12}" y="{ly}" width="9" height="9" rx="1.5" fill="{cor}"/>')
+    c.append(texto(lx + 5 * 12 + 4, ly + 9, "more", t, "muted", 14))
+    c.append(texto(40, h - 22, f"updated {now:%Y-%m-%d} from the GitHub GraphQL API", t, "muted", 14))
+    return svg(w, h, "".join(c), f"{stats.login}: GitHub status",
+               f"{stats.total_contributions} contributions in the last 12 months, {stats.public_repos} public repositories, "
+               "top languages and a daily activity map.")
 
 
-def render_project_card_svg(
-    theme_name: str,
-    title: str,
-    subtitle: str,
-    detail: str,
-    tags: tuple[str, ...],
-    accent_key: str,
-    icon_svg: str,
-) -> str:
+def render_project_card_svg(theme_name: str, projeto: Projeto) -> str:
     t = THEMES[theme_name]
-    accent = t[accent_key]
-    pills: list[str] = []
-    px = 28
-    for tag in tags:
-        tw = max(62, len(tag) * 7.8 + 22)
-        pills.append(
-            f'<rect x="{px:.0f}" y="146" width="{tw:.0f}" height="26" rx="13" fill="{t["pill_bg"]}" stroke="{t["border"]}"/>'
-            f'<text x="{px + tw / 2:.1f}" y="163" text-anchor="middle" font-family="{FONT_MONO}" font-size="11.5" fill="{t["text"]}">{esc(tag)}</text>'
-        )
-        px += tw + 8
-
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 192" width="580" height="192" role="img" aria-labelledby="ct cd">
-  <title id="ct">{esc(title)}</title>
-  <desc id="cd">{esc(subtitle)} — {esc(detail)}</desc>
-  <rect width="580" height="192" rx="14" fill="{t['panel']}" stroke="{t['border']}" stroke-width="1.5"/>
-  <rect x="0" y="0" width="580" height="4" rx="2" fill="{accent}"/>
-
-  <!-- Custom emblem -->
-  <g transform="translate(26, 26)">
-    <rect width="46" height="46" rx="11" fill="{t['panel2']}" stroke="{accent}" stroke-opacity="0.5"/>
-    {icon_svg}
-  </g>
-
-  <text x="88" y="48" font-family="{FONT_SANS}" font-size="21" font-weight="700" fill="{t['text']}">{esc(title)}</text>
-  <text x="88" y="70" font-family="{FONT_MONO}" font-size="12.5" fill="{accent}">{esc(subtitle)}</text>
-  <text x="28" y="106" font-family="{FONT_SANS}" font-size="14.5" fill="{t['muted']}">{esc(detail)}</text>
-  <text x="28" y="128" font-family="{FONT_SANS}" font-size="13.5" fill="{t['dim']}">Click to open repository</text>
-
-  {''.join(pills)}
-</svg>
-"""
+    w, h = 580, 214
+    c = [moldura(w, h, t)]
+    c.append(texto(26, 44, "~/", t, "muted", 20))
+    c.append(texto(26 + 2 * 20 * LARGURA_CARACTERE, 44, projeto.nome, t, "text", 20, 700))
+    c.append(texto(w - 26, 44, projeto.linguagem, t, "muted", 16, anchor="end"))
+    largura_chars = int((w - 52) / (16 * LARGURA_CARACTERE))
+    for i, linha in enumerate(textwrap.wrap(projeto.descricao, largura_chars)[:3]):
+        c.append(texto(26, 84 + i * 25, linha, t, "text", 16))
+    c.append(f'<line x1="26" y1="160" x2="{w - 26}" y2="160" stroke="{t["faint"]}" stroke-width="1"/>')
+    c.append(texto(26, 192, "$", t, "accent", 16, 700))
+    c.append(texto(46, 192, projeto.fatos, t, "muted", 16))
+    return svg(w, h, "".join(c), projeto.nome, projeto.descricao)
 
 
 def generate_all(output_dir: Path, stats: ProfileStats, now: datetime) -> list[Path]:
     output_dir.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
-
     for theme_name in ("dark", "light"):
-        t = THEMES[theme_name]
-        files: dict[str, str] = {
+        files = {
             f"hero-{theme_name}.svg": render_hero_svg(theme_name, stats),
-            f"terminal-{theme_name}.svg": render_terminal_svg(theme_name, stats, now),
-            f"card-tagteam-{theme_name}.svg": render_project_card_svg(
-                theme_name=theme_name,
-                title="TagTeam",
-                subtitle="Claude Code ⇄ Gemini (Antigravity) ⇄ Grok CLI",
-                detail="Bidirectional native session sync + automatic 95% usage-limit handoff.",
-                tags=("Python", "Zero Deps", "MIT", "Site"),
-                accent_key="violet",
-                icon_svg=(
-                    f'<circle cx="23" cy="14" r="5" fill="{t["claude"]}"/>'
-                    f'<circle cx="33" cy="31" r="5" fill="{t["violet"]}"/>'
-                    f'<circle cx="13" cy="31" r="5" fill="{t["text"]}"/>'
-                    f'<path d="M23 14 L33 31 L13 31 Z" fill="none" stroke="{t["muted"]}" stroke-width="1.6"/>'
-                ),
-            ),
-            f"card-tvbox-{theme_name}.svg": render_project_card_svg(
-                theme_name=theme_name,
-                title="tvbox-rk3228a-armbian",
-                subtitle="Armbian · Rockchip RK3228A · R29_5G_LP3",
-                detail="SD auto-installer to eMMC, 4K HDMI fix, DDR 660 MHz, Pi-hole + Unbound DoT.",
-                tags=("Armbian", "RK3228A", "Pi-hole", "GPL-2.0"),
-                accent_key="green",
-                icon_svg=(
-                    f'<rect x="13" y="13" width="20" height="20" rx="4" fill="none" stroke="{t["green"]}" stroke-width="2"/>'
-                    f'<rect x="19" y="19" width="8" height="8" rx="1.5" fill="{t["green"]}"/>'
-                    f'<path d="M18 9 V13 M28 9 V13 M18 33 V37 M28 33 V37 M9 18 H13 M9 28 H13 M33 18 H37 M33 28 H37" '
-                    f'stroke="{t["muted"]}" stroke-width="1.8" stroke-linecap="round"/>'
-                ),
-            ),
-            f"card-aquarius-{theme_name}.svg": render_project_card_svg(
-                theme_name=theme_name,
-                title="aquarius-gps-connect-linux",
-                subtitle="Debian 13 · Allwinner A10 (sun4i) · MTC4553",
-                detail="MicroSD dual-boot RetroArch handheld & XFCE tablet on a car GPS.",
-                tags=("Debian 13", "Allwinner A10", "RetroArch", "U-Boot"),
-                accent_key="claude",
-                icon_svg=(
-                    f'<rect x="9" y="14" width="28" height="18" rx="4" fill="none" stroke="{t["claude"]}" stroke-width="2"/>'
-                    f'<path d="M16 20 V26 M13 23 H19" stroke="{t["text"]}" stroke-width="1.8" stroke-linecap="round"/>'
-                    f'<circle cx="29" cy="21" r="1.8" fill="{t["claude"]}"/>'
-                    f'<circle cx="32" cy="25" r="1.8" fill="{t["violet"]}"/>'
-                ),
-            ),
-            f"card-rarseeker-{theme_name}.svg": render_project_card_svg(
-                theme_name=theme_name,
-                title="RarSeeker",
-                subtitle="Python · SQLite · Local Search",
-                detail="Fast local browser and filter tool for the archived RARBG SQLite database.",
-                tags=("Python", "SQLite", "CLI"),
-                accent_key="cyan",
-                icon_svg=(
-                    f'<circle cx="21" cy="21" r="8" fill="none" stroke="{t["cyan"]}" stroke-width="2.2"/>'
-                    f'<path d="M27 27 L35 35" stroke="{t["cyan"]}" stroke-width="2.5" stroke-linecap="round"/>'
-                ),
-            ),
+            f"status-{theme_name}.svg": render_status_svg(theme_name, stats, now),
         }
+        for p in PROJETOS:
+            files[f"card-{p.nome}-{theme_name}.svg"] = render_project_card_svg(theme_name, p)
         for filename, content in files.items():
             dest = output_dir / filename
             dest.write_text(content, encoding="utf-8", newline="\n")
@@ -614,37 +441,33 @@ def generate_all(output_dir: Path, stats: ProfileStats, now: datetime) -> list[P
 
 
 def default_stats() -> ProfileStats:
+    """Valores de quando não há token (prévia local): calendário de exemplo com 53 semanas."""
+    from datetime import timedelta
+    hoje = date(2026, 12, 8)
+    inicio = hoje - timedelta(days=hoje.weekday() + 1 + 52 * 7)
+    semanas = []
+    for s in range(53):
+        dias = []
+        for d in range(7):
+            dia = inicio + timedelta(days=s * 7 + d)
+            if dia > hoje:
+                break
+            dias.append((dia.isoformat(), ((s * 7 + d) * 37) % 11 if s > 30 else ((s * 7 + d) * 13) % 4))
+        if dias:
+            semanas.append(tuple(dias))
     return ProfileStats(
-        login=GITHUB_USER,
-        since_year=2018,
-        public_repos=5,
-        total_stars=2,
-        followers=16,
-        total_contributions=0,
-        languages=(
-            ("C", 61.2, "#555555"),
-            ("Python", 19.3, "#3572A5"),
-            ("Shell", 16.3, "#89E051"),
-            ("C#", 1.1, "#178600"),
-            ("JavaScript", 0.7, "#F1E05A"),
-        ),
-        monthly_counts=(("Dec", 0), ("Nov", 0)),
-    )
+        login=GITHUB_USER, since_year=2018, public_repos=6, total_stars=2, followers=16, total_contributions=3437,
+        languages=(("Python", 44.8, "#3572A5"), ("C", 42.3, "#555555"), ("Shell", 11.3, "#89E051"),
+                   ("C#", 0.8, "#178600")),
+        monthly_counts=(("Nov", 1587), ("Dec", 300)), weeks=tuple(semanas))
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Gera os SVGs do perfil GitHub mop4r.")
     parser.add_argument("--user", default=GITHUB_USER, help="Usuário GitHub (padrão: mop4r)")
-    parser.add_argument(
-        "--out",
-        default=str(Path(__file__).resolve().parent.parent / "assets"),
-        help="Pasta de saída para os SVGs",
-    )
-    parser.add_argument(
-        "--offline",
-        action="store_true",
-        help="Não consulta a API do GitHub; usa valores padrão",
-    )
+    parser.add_argument("--out", default=str(Path(__file__).resolve().parent.parent / "assets"),
+                        help="Pasta de saída para os SVGs")
+    parser.add_argument("--offline", action="store_true", help="Não consulta a API do GitHub; usa valores padrão")
     args = parser.parse_args(argv)
 
     token = os.environ.get("GITHUB_TOKEN", "").strip()

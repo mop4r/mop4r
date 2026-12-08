@@ -56,6 +56,22 @@ class GenerateAssetsTests(unittest.TestCase):
         self.assertEqual(stats.languages[0], ("Python", 60.0, "#3572A5"))
         self.assertEqual(stats.languages[1], ("C", 40.0, "#555555"))
         self.assertEqual(stats.monthly_counts, (("Oct", 20), ("Nov", 55)))
+        self.assertEqual(stats.weeks, ((("2026-10-01", 12), ("2026-10-02", 8), ("2026-11-10", 55)),))
+
+    def test_semanas_ignoram_data_invalida_e_guardam_no_maximo_53(self) -> None:
+        semanas = [{"contributionDays": [{"date": f"2026-01-{(i % 28) + 1:02d}", "contributionCount": i}]}
+                   for i in range(60)]
+        semanas.append({"contributionDays": [{"date": "<script>", "contributionCount": 3}]})
+        out = generate_assets.aggregate_weeks(semanas)
+        self.assertEqual(len(out), 52)   # as 53 ultimas, menos a que so tinha data invalida
+        self.assertTrue(all(d != "<script>" for s in out for d, _n in s))
+
+    def test_niveis_do_mapa(self) -> None:
+        limites = generate_assets.limites_de_nivel([0, 0, 1, 2, 3, 4, 10, 50])
+        self.assertEqual(generate_assets.nivel(0, limites), 0)
+        self.assertEqual(generate_assets.nivel(1, limites), 1)
+        self.assertEqual(generate_assets.nivel(50, limites), 4)
+        self.assertEqual(generate_assets.limites_de_nivel([0, 0]), (1, 2, 3))
 
     def test_generate_all_produces_valid_self_contained_svgs_and_escapes_xml(self) -> None:
         stats = generate_assets.ProfileStats(
@@ -67,12 +83,14 @@ class GenerateAssetsTests(unittest.TestCase):
             total_contributions=123,
             languages=(("Python", 70.0, "#3572A5"), ("C", 30.0, "#555555")),
             monthly_counts=(("Oct", 40), ("Nov", 83)),
+            weeks=((("2026-11-01", 3), ("2026-11-02", 0)),),
         )
         now = datetime(2026, 11, 24, 12, 0, tzinfo=timezone.utc)
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
             files = generate_assets.generate_all(out, stats, now)
             self.assertEqual(len(files), 12)
+            self.assertEqual(sorted(p.name for p in files)[0], "card-aquarius-gps-connect-linux-dark.svg")
             for path in files:
                 text = path.read_text(encoding="utf-8")
                 # Todo SVG deve ser XML válido e sem recursos externos (R169)

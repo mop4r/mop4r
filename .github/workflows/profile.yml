@@ -27,14 +27,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python -I scripts/generate_assets.py --user mop4r --out assets
 
-      - name: Generate contribution snake SVGs (dark & light)
-        uses: Platane/snk@d8f6715049803e982ee5ff501b6b9b7d5deeb09b # v3
-        with:
-          github_user_name: mop4r
-          outputs: |
-            assets/snake-light.svg
-            assets/snake-dark.svg?palette=github-dark
-
       - name: Commit updated assets if changed
         run: |
           git config user.name "mop4r"
@@ -44,5 +36,5 @@ jobs:
             echo "No asset changes to commit."
             exit 0
           fi
-          git commit -m "Update profile telemetry and contribution snake SVGs"
+          git commit -m "Update profile status SVGs"
           git push origin main

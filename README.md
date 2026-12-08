@@ -2,19 +2,13 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="assets/hero-light.svg">
-    <img alt="mop4r — Embedded Linux ports, hardware reverse engineering and local AI tooling" src="assets/hero-dark.svg" width="100%">
+    <img alt="mop4r: embedded Linux ports, hardware reverse engineering and local AI tooling" src="assets/hero-dark.svg" width="100%">
   </picture>
 </p>
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/terminal-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="assets/terminal-light.svg">
-    <img alt="mop4r live GitHub telemetry, language distribution and 12-month contribution activity" src="assets/terminal-dark.svg" width="100%">
-  </picture>
-</p>
-
-## Featured Projects
+I put Debian on hardware that shipped with something else (TV boxes, a car GPS, a satellite receiver), reading
+firmware and device trees until the board boots, and I build the tooling I want for working with AI agents: one
+conversation shared across Claude Code, Gemini, Grok and Codex, and the same Claude Code on every PC.
 
 <table>
   <tr>
@@ -23,55 +17,52 @@
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="assets/card-tagteam-dark.svg">
           <source media="(prefers-color-scheme: light)" srcset="assets/card-tagteam-light.svg">
-          <img alt="TagTeam — Sync Claude Code, Gemini Antigravity and Grok CLI conversations" src="assets/card-tagteam-dark.svg" width="100%">
+          <img alt="tagteam: one conversation across Claude Code, Gemini, Grok, Codex and Grok Build" src="assets/card-tagteam-dark.svg" width="100%">
         </picture>
       </a>
     </td>
     <td width="50%">
-      <a href="https://github.com/mop4r/tvbox-rk3228a-armbian">
+      <a href="https://github.com/mop4r/claude-hivemind">
         <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="assets/card-tvbox-dark.svg">
-          <source media="(prefers-color-scheme: light)" srcset="assets/card-tvbox-light.svg">
-          <img alt="tvbox-rk3228a-armbian — Armbian on Rockchip RK3228A TV box with Pi-hole and Unbound DoT" src="assets/card-tvbox-dark.svg" width="100%">
+          <source media="(prefers-color-scheme: dark)" srcset="assets/card-claude-hivemind-dark.svg">
+          <source media="(prefers-color-scheme: light)" srcset="assets/card-claude-hivemind-light.svg">
+          <img alt="claude-hivemind: the same Claude Code on every PC through a private Git repository" src="assets/card-claude-hivemind-dark.svg" width="100%">
         </picture>
       </a>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <a href="https://github.com/mop4r/aquarius-gps-connect-linux">
+      <a href="https://github.com/mop4r/tvbox-rk3228a-armbian">
         <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="assets/card-aquarius-dark.svg">
-          <source media="(prefers-color-scheme: light)" srcset="assets/card-aquarius-light.svg">
-          <img alt="aquarius-gps-connect-linux — Debian 13 RetroArch handheld and XFCE tablet on Allwinner A10 GPS" src="assets/card-aquarius-dark.svg" width="100%">
+          <source media="(prefers-color-scheme: dark)" srcset="assets/card-tvbox-rk3228a-armbian-dark.svg">
+          <source media="(prefers-color-scheme: light)" srcset="assets/card-tvbox-rk3228a-armbian-light.svg">
+          <img alt="tvbox-rk3228a-armbian: Armbian on an RK3228A TV box with Pi-hole and Unbound DoT" src="assets/card-tvbox-rk3228a-armbian-dark.svg" width="100%">
         </picture>
       </a>
     </td>
     <td width="50%">
-      <a href="https://github.com/mop4r/RarSeeker">
+      <a href="https://github.com/mop4r/aquarius-gps-connect-linux">
         <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="assets/card-rarseeker-dark.svg">
-          <source media="(prefers-color-scheme: light)" srcset="assets/card-rarseeker-light.svg">
-          <img alt="RarSeeker — Python SQLite browser for the archived RARBG database" src="assets/card-rarseeker-dark.svg" width="100%">
+          <source media="(prefers-color-scheme: dark)" srcset="assets/card-aquarius-gps-connect-linux-dark.svg">
+          <source media="(prefers-color-scheme: light)" srcset="assets/card-aquarius-gps-connect-linux-light.svg">
+          <img alt="aquarius-gps-connect-linux: Debian 13 on an Allwinner A10 car GPS" src="assets/card-aquarius-gps-connect-linux-dark.svg" width="100%">
         </picture>
       </a>
     </td>
   </tr>
 </table>
 
-| Project | Stack & Hardware | Links |
-|---|---|---|
-| [**TagTeam**](https://github.com/mop4r/tagteam) | Python (zero deps) · Claude Code · Gemini (Antigravity / `agy`) · Grok CLI | [Repo](https://github.com/mop4r/tagteam) · [Site](https://mop4r.github.io/tagteam/) · [Release](https://github.com/mop4r/tagteam/releases) |
-| [**tvbox-rk3228a-armbian**](https://github.com/mop4r/tvbox-rk3228a-armbian) | Armbian · Debian Trixie · Rockchip RK3228A (`R29_5G_LP3`) · Pi-hole + Unbound DoT | [Repo](https://github.com/mop4r/tvbox-rk3228a-armbian) · [Releases](https://github.com/mop4r/tvbox-rk3228a-armbian/releases) |
-| [**aquarius-gps-connect-linux**](https://github.com/mop4r/aquarius-gps-connect-linux) | Debian 13 (`armhf`) · Allwinner A10 (`sun4i`, `MTC4553`) · U-Boot · RetroArch · XFCE | [Repo](https://github.com/mop4r/aquarius-gps-connect-linux) · [Releases](https://github.com/mop4r/aquarius-gps-connect-linux/releases) |
-| [**RarSeeker**](https://github.com/mop4r/RarSeeker) | Python · SQLite · Local torrent archive search | [Repo](https://github.com/mop4r/RarSeeker) |
-
-## Contribution Activity
-
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/snake-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="assets/snake-light.svg">
-    <img alt="GitHub contribution grid snake animation for mop4r" src="assets/snake-dark.svg" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/status-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/status-light.svg">
+    <img alt="GitHub status for mop4r: contributions in the last 12 months, public repositories, top languages and a daily activity map" src="assets/status-dark.svg" width="100%">
   </picture>
 </p>
+
+Also here: [RarSeeker](https://github.com/mop4r/RarSeeker), a small Python browser for the archived RARBG SQLite
+database. Sites: [tagteam](https://mop4r.github.io/tagteam/) and [claude-hivemind](https://mop4r.github.io/claude-hivemind/).
+
+<sub>The graphics are plain SVG, regenerated every day from the GitHub GraphQL API by
+[`scripts/generate_assets.py`](scripts/generate_assets.py).</sub>
